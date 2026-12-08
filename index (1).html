@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Budget pie</title>
+<meta name="claude:search" content="A monthly budget tracker. Enter a monthly budget and split it into categories to draw a pie chart, then log what you spend and each slice fills in. Looks like a simple personal finance planner or envelope budgeting app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f4;--surface:#fff;--ink:#1d2a26;--muted:#66736e;--line:#dfe4df;--over:#c8372d;--accent:#1f6f5c;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a18;--surface:#1c2421;--ink:#e8efeb;--muted:#93a39c;--line:#2f3a36;--over:#ff7a6e;--accent:#5cc7a8}}
+:root[data-theme="dark"]{--bg:#141a18;--surface:#1c2421;--ink:#e8efeb;--muted:#93a39c;--line:#2f3a36;--over:#ff7a6e;--accent:#5cc7a8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font:800 1.9rem/1.1 "Nunito Sans",system-ui,sans-serif;margin:8px 0 4px;letter-spacing:-.02em}
+h2{font-size:1.05rem;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 20px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:9px 14px;background:var(--accent);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:600}
+button.x{background:transparent;color:var(--muted);padding:6px 9px;font-size:1.1rem;line-height:1}
+.row{display:grid;grid-template-columns:14px 1fr 110px 32px;gap:8px;align-items:center;margin-bottom:8px}
+.dot{width:14px;height:14px;border-radius:50%}
+.erow{display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:end}
+.note{color:var(--muted);font-size:.9rem;margin:8px 0 0}
+.chartwrap{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:center}
+svg{width:100%;max-width:300px;height:auto;flex:0 0 auto}
+.legend{flex:1 1 240px;min-width:0}
+.li{margin-bottom:12px}
+.li .top{display:flex;justify-content:space-between;gap:8px;font-size:.95rem}
+.li .top span:last-child{color:var(--muted);white-space:nowrap}
+.li.over .top span:last-child{color:var(--over);font-weight:700}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%}
+.exp{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.empty{color:var(--muted);text-align:center;padding:24px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+textarea{font:inherit;font-size:.8rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;resize:vertical}
+textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+</style>
+</head>
+<body>
+<main>
+<h1>Budget pie</h1>
+<p class="sub">Set your monthly budget, split it into slices, then log spending to fill them in.</p>
+
+<section>
+<h2>1. Your monthly budget</h2>
+<label for="total">Total for the month</label>
+<input id="total" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 3000">
+<h2 style="margin-top:16px">Split it into categories</h2>
+<div id="cats"></div>
+<div class="actions"><button class="ghost" id="addcat" type="button">Add category</button></div>
+<p class="note" id="alloc"></p>
+</section>
+
+<section>
+<h2>Your pie</h2>
+<div id="chartbox" class="chartwrap">
+<svg id="pie" viewBox="0 0 300 300" role="img" aria-label="Budget pie chart"></svg>
+<div class="legend" id="legend"></div>
+</div>
+<p class="note">Each slice is sized by its budget. The solid color fills outward from the center as you spend.</p>
+</section>
+
+<section>
+<h2>2. Log what you spent</h2>
+<div class="erow">
+<div><label for="ecat">Category</label><select id="ecat"></select></div>
+<div><label for="eamt">Amount</label><input id="eamt" type="number" inputmode="decimal" min="0" step="any" placeholder="0.00"></div>
+<button id="addexp" type="button">Add spending</button>
+</div>
+<div id="exps" style="margin-top:12px"></div>
+<div class="actions"><button class="ghost" id="reset" type="button">Clear all spending</button></div>
+</section>
+
+<section>
+<h2>3. Save a backup</h2>
+<p class="note" style="margin-top:0">Your budget already saves automatically on this device. A backup lets you keep a copy or move it to another device.</p>
+<div class="actions"><button id="dl" type="button">Save backup file</button><button class="ghost" id="cp" type="button">Copy backup text</button></div>
+<label for="bk" style="margin-top:12px">Backup text (paste here to restore)</label>
+<textarea id="bk" rows="3"></textarea>
+<div class="actions"><button class="ghost" id="rs" type="button">Restore from text</button><button class="ghost" id="rf" type="button">Restore from file</button><input id="fl" type="file" accept=".json,application/json" hidden></div>
+<p class="note" id="bkmsg"></p>
+</section>
+</main>
+
+<script>
+(function(){
+var COLORS=["#1f6f5c","#e0923b","#4f7cc0","#c25a7c","#8b6fc0","#d1b43a","#3fa0a8","#a8673f"];
+var S={total:0,next:6,cats:[{id:1,name:"Rent",budget:0},{id:2,name:"Food",budget:0},{id:3,name:"Transport",budget:0},{id:4,name:"Fun",budget:0},{id:5,name:"Savings",budget:0}],exps:[]};
+try{var raw=localStorage.getItem("budget-pie-v1");if(raw){var p=JSON.parse(raw);if(p&&p.cats)S=p;}}catch(e){}
+function save(){try{localStorage.setItem("budget-pie-v1",JSON.stringify(S));}catch(e){}}
+function $(id){return document.getElementById(id);}
+function fmt(n){return "$"+(Math.round(n*100)/100).toLocaleString(undefined,{maximumFractionDigits:2});}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function color(i){return COLORS[i%COLORS.length];}
+function spent(id){return S.exps.reduce(function(a,e){return e.cat===id?a+e.amt:a;},0);}
+
+function buildCats(){
+  var h="";
+  S.cats.forEach(function(c,i){
+    h+='<div class="row"><span class="dot" style="background:'+color(i)+'"></span>'+
+    '<input data-n="'+c.id+'" value="'+esc(c.name)+'" aria-label="Category name">'+
+    '<input data-b="'+c.id+'" type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="'+(c.budget||"")+'" aria-label="Budget for '+esc(c.name)+'">'+
+    '<button class="x" data-d="'+c.id+'" type="button" aria-label="Remove category">&times;</button></div>';
+  });
+  $("cats").innerHTML=h;
+  var sel=$("ecat"),cur=sel.value;
+  sel.innerHTML=S.cats.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join("");
+  if(cur)sel.value=cur;
+}
+
+function wedge(a0,a1,r){
+  if(a1-a0<=0)return "";
+  if(a1-a0>=Math.PI*2-1e-6)return "M150 "+(150-r)+" A"+r+" "+r+" 0 1 1 149.99 "+(150-r)+" Z";
+  var x0=150+r*Math.sin(a0),y0=150-r*Math.cos(a0),x1=150+r*Math.sin(a1),y1=150-r*Math.cos(a1);
+  return "M150 150 L"+x0+" "+y0+" A"+r+" "+r+" 0 "+(a1-a0>Math.PI?1:0)+" 1 "+x1+" "+y1+" Z";
+}
+
+function render(){
+  var sum=S.cats.reduce(function(a,c){return a+(c.budget||0);},0);
+  var denom=Math.max(S.total||0,sum);
+  var left=(S.total||0)-sum;
+  $("alloc").textContent=!S.total&&!sum?"Enter your total, then give each category an amount.":
+    left>=0?"Assigned "+fmt(sum)+" of "+fmt(S.total)+". "+fmt(left)+" still unassigned."
+    :"Your categories add up to "+fmt(sum)+", which is "+fmt(-left)+" over your total.";
+  var svg="",R=130,a=0,legend="";
+  if(denom<=0){
+    svg='<circle cx="150" cy="150" r="130" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="6 6"/><text x="150" y="155" text-anchor="middle" fill="var(--muted)" font-size="14">Add a budget to start</text>';
+  }else{
+    S.cats.forEach(function(c,i){
+      var b=c.budget||0;if(b<=0)return;
+      var ang=b/denom*Math.PI*2,sp=spent(c.id),f=Math.min(sp/b,1),over=sp>b;
+      svg+='<path d="'+wedge(a,a+ang,R)+'" fill="'+color(i)+'" fill-opacity=".18" stroke="var(--surface)" stroke-width="2"/>';
+      if(sp>0)svg+='<path d="'+wedge(a,a+ang,R*Math.sqrt(f))+'" fill="'+color(i)+'" stroke="var(--surface)" stroke-width="1"/>';
+      if(over)svg+='<path d="'+wedge(a,a+ang,R)+'" fill="none" stroke="var(--over)" stroke-width="3"/>';
+      a+=ang;
+    });
+    if(left>0)svg+='<path d="'+wedge(a,Math.PI*2,R)+'" fill="var(--line)" fill-opacity=".6" stroke="var(--surface)" stroke-width="2"/>';
+  }
+  $("pie").innerHTML=svg;
+  S.cats.forEach(function(c,i){
+    var b=c.budget||0,sp=spent(c.id),pct=b>0?Math.min(sp/b*100,100):0,over=sp>b&&(b>0||sp>0);
+    legend+='<div class="li'+(over?" over":"")+'"><div class="top"><span><span class="dot" style="display:inline-block;background:'+color(i)+';margin-right:8px;vertical-align:-1px"></span>'+esc(c.name)+'</span><span>'+fmt(sp)+" / "+fmt(b)+(over?" (over)":"")+'</span></div><div class="bar"><i style="width:'+pct+'%;background:'+(over?"var(--over)":color(i))+'"></i></div></div>';
+  });
+  var tot=S.exps.reduce(function(x,e){return x+e.amt;},0);
+  if(S.cats.length)legend+='<p class="note" style="margin-top:0">Spent '+fmt(tot)+(S.total?" of "+fmt(S.total)+" ("+fmt(S.total-tot)+" left)":"")+'</p>';
+  $("legend").innerHTML=legend;
+  var eh="";
+  S.exps.slice().reverse().forEach(function(e){
+    var c=S.cats.filter(function(x){return x.id===e.cat;})[0];
+    eh+='<div class="exp"><span>'+esc(c?c.name:"Removed")+" &middot; "+fmt(e.amt)+'</span><button class="x" data-x="'+e.id+'" type="button" aria-label="Delete entry">&times;</button></div>';
+  });
+  $("exps").innerHTML=eh||'<div class="empty">No spending yet. Add an amount above and watch the pie fill in.</div>';
+  save();
+}
+
+$("total").value=S.total||"";
+$("total").addEventListener("input",function(e){S.total=parseFloat(e.target.value)||0;render();});
+$("cats").addEventListener("input",function(e){
+  var t=e.target,id;
+  if(t.dataset.n){id=+t.dataset.n;S.cats.forEach(function(c){if(c.id===id)c.name=t.value;});
+    var o=$("ecat").querySelector('option[value="'+id+'"]');if(o)o.textContent=t.value;}
+  if(t.dataset.b){id=+t.dataset.b;S.cats.forEach(function(c){if(c.id===id)c.budget=Math.max(parseFloat(t.value)||0,0);});}
+  render();
+});
+$("cats").addEventListener("click",function(e){
+  var id=e.target.dataset.d;if(!id)return;id=+id;
+  S.cats=S.cats.filter(function(c){return c.id!==id;});
+  S.exps=S.exps.filter(function(x){return x.cat!==id;});
+  buildCats();render();
+});
+$("addcat").addEventListener("click",function(){S.cats.push({id:S.next++,name:"New category",budget:0});buildCats();render();});
+$("addexp").addEventListener("click",function(){
+  var amt=parseFloat($("eamt").value),cat=+$("ecat").value;
+  if(!amt||amt<=0||!cat){$("eamt").focus();return;}
+  S.exps.push({id:Date.now()+Math.random(),cat:cat,amt:amt});
+  $("eamt").value="";render();$("eamt").focus();
+});
+$("eamt").addEventListener("keydown",function(e){if(e.key==="Enter")$("addexp").click();});
+$("exps").addEventListener("click",function(e){
+  var id=e.target.dataset.x;if(!id)return;
+  S.exps=S.exps.filter(function(x){return String(x.id)!==id;});render();
+});
+$("reset").addEventListener("click",function(){
+  if(this.dataset.arm){S.exps=[];this.textContent="Clear all spending";delete this.dataset.arm;render();return;}
+  this.dataset.arm=1;this.textContent="Tap again to confirm";
+  var b=this;setTimeout(function(){b.textContent="Clear all spending";delete b.dataset.arm;},3000);
+});
+var bk=$("bk");
+function code(){return JSON.stringify({v:1,S:S});}
+function msg(m){$("bkmsg").textContent=m;}
+$("dl").addEventListener("click",function(){
+  var t=code();bk.value=t;
+  try{var b=new Blob([t],{type:"application/json"}),a=document.createElement("a");
+  a.href=URL.createObjectURL(b);a.download="budget-backup.json";document.body.appendChild(a);a.click();a.remove();
+  msg("Backup file saved. If nothing downloaded, copy the text below instead.");}
+  catch(e){msg("Couldn’t make a file. Copy the text below instead.");}
+});
+$("cp").addEventListener("click",function(){
+  var t=code();bk.value=t;
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){msg("Copied. Paste it into a note to keep it safe.");},function(){bk.select();msg("Select and copy the text below.");});}
+  else{bk.select();msg("Select and copy the text below.");}
+});
+function restore(t){
+  try{var d=JSON.parse(t),s=d&&d.S;
+  if(!s||!Array.isArray(s.cats)||!Array.isArray(s.exps))throw 0;
+  S=s;S.total=+S.total||0;
+  S.next=s.cats.reduce(function(m,c){return Math.max(m,c.id);},0)+1;
+  $("total").value=S.total||"";buildCats();render();msg("Restored your budget.");}
+  catch(e){msg("That doesn’t look like a valid backup.");}
+}
+$("rs").addEventListener("click",function(){restore(bk.value);});
+$("rf").addEventListener("click",function(){$("fl").click();});
+$("fl").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){restore(String(r.result));};r.readAsText(f);e.target.value="";});
+buildCats();render();
+})();
+</script>
+</body>
+</html>
